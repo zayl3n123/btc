@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BTC Predictor</title>
+<style>
+:root{--up:#22e07a;--dn:#ff4d5e;--tx:#f2f4ff;--mu:#8b93b3;--card:rgba(255,255,255,.06);--bd:rgba(255,255,255,.1);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(1200px 600px at 50% -10%,#1c2750 0%,#0a0e1f 55%,#05070f 100%) fixed;color:var(--tx);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));max-width:480px;margin:0 auto}
+h1{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu);text-align:center;margin:6px 0 14px;font-weight:600}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+button{font-family:inherit;color:var(--tx)}
+.tabs button{flex:1;padding:12px;border-radius:14px;border:1px solid var(--bd);background:var(--card);font-size:16px;font-weight:600}
+.tabs button.on{background:linear-gradient(135deg,#5b6cff,#8a5bff);border-color:transparent;box-shadow:0 6px 24px rgba(110,100,255,.45)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:18px;margin-bottom:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.hero{text-align:center;padding:24px 18px}
+.price{color:var(--mu);font-size:15px}
+.call{font-size:68px;font-weight:900;letter-spacing:-.02em;margin:8px 0 0;line-height:1}
+.call.up{color:var(--up);text-shadow:0 0 40px rgba(34,224,122,.55)}
+.call.dn{color:var(--dn);text-shadow:0 0 40px rgba(255,77,94,.55)}
+.chance{font-size:20px;font-weight:700;margin-top:6px}
+.bar{height:10px;border-radius:99px;background:var(--dn);margin:12px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--up);transition:width .4s}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+.lean{font-size:15px;color:var(--mu);margin-top:10px}
+.pred{margin-top:14px;padding:12px;border-radius:16px;background:rgba(255,255,255,.07)}
+.pred b{font-size:22px}
+.timer{margin-top:12px;display:inline-block;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--mu);font-size:14px}
+.go{width:100%;margin-top:14px;padding:14px;border-radius:16px;border:0;background:linear-gradient(135deg,#5b6cff,#8a5bff);font-size:17px;font-weight:700;box-shadow:0 6px 24px rgba(110,100,255,.45)}
+.go:disabled{opacity:.6}
+.upd{color:var(--mu);font-size:13px;margin-top:8px}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}
+.row span:first-child{color:var(--mu)}
+.g{color:var(--up)}.r{color:var(--dn)}
+h2{margin:0 0 6px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-weight:600}
+.big{font-size:28px;font-weight:800}
+.note{color:var(--mu);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>Bitcoin · Predictor</h1>
+<div class="tabs" id="tabs">
+  <button data-h="5m" class="on">5 min</button><button data-h="15m">15 min</button><button data-h="1h">1 hour</button>
+</div>
+
+<div class="card hero">
+  <div id="hero"><div class="price">Loading…</div></div>
+  <button class="go" id="go">Get live prediction</button>
+  <div class="upd" id="upd"></div>
+</div>
+<div class="card" id="why"></div>
+<div class="card" id="rec"></div>
+
+<p class="note" style="text-align:center">Not financial advice. Prices come from Binance, but Polymarket settles on its own price feed, so a small gap is possible. Refreshes itself every 5 seconds.</p>
+
+<script>
+const H={'5m':['5m',300],'15m':['15m',900],'1h':['1h',3600]};
+let hz='5m',busy=false,lastOk=0,src='',data=null;
+const $=id=>document.getElementById(id);
+const clamp=x=>Math.max(-1,Math.min(1,x));
+const money=x=>'$'+Math.round(x).toLocaleString();
+
+async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+async function candles(h){
+  const [iv,s]=H[h];
+  for(const b of ['https://api.binance.com','https://api.binance.us']){
+    try{
+      const j=await getJSON(`${b}/api/v3/klines?symbol=BTCUSDT&interval=${iv}&limit=200`);
+      src=b.slice(12);
+      return j.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],tbv:+k[9]}));
+    }catch(e){}
+  }
+  const j=await getJSON(`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=${s}`);
+  src='coinbase.com';
+  return j.sort((a,b)=>a[0]-b[0]).map(x=>({t:x[0]*1000,o:x[3],h:x[2],l:x[1],c:x[4],v:x[5],tbv:null}));
+}
+
+function ema(a,n){const k=2/(n+1);let e=a[0];for(let i=1;i<a.length;i++)e=a[i]*k+e*(1-k);return e}
+function rsi(c,n=14){let g=0,l=0;for(let i=c.length-n;i<c.length;i++){const d=c[i]-c[i-1];g+=Math.max(d,0);l+=Math.max(-d,0)}return l===0?100:100-100/(1+g/l)}
+function phi(z){const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2);
+  const p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p}
+
+function analyze(all,secs){
+  const cur=all[all.length-1],closed=all.slice(0,-1),cs=closed.slice(-60),cl=cs.map(c=>c.c),px=cur.c;
+  let pv=0,vol=0;for(const c of cs){pv+=(c.h+c.l+c.c)/3*c.v;vol+=c.v}
+  const last=cl[cl.length-1],vw=vol?pv/vol:last;
+  const trend=clamp((ema(cl,9)-ema(cl,21))/last*100*15);
+  const mom=clamp((last/cl[cl.length-6]-1)*100*10);
+  const vwap=clamp((last/vw-1)*100*10);
+  const r=rsi(cl),rs=r>75?-.6:r<25?.6:(r-50)/50*.5;
+  const l5=cs.slice(-5);let flow=null;
+  if(l5[0].tbv!==null){const bv=l5.reduce((s,c)=>s+c.tbv,0),v=l5.reduce((s,c)=>s+c.v,0);flow=clamp((bv/Math.max(v,1e-9)-.5)*8)}
+  const base=trend*.25+rs*.15+mom*.25+vwap*.15+(flow||0)*.2;
+
+  // The real math: where price is vs the window's open, how much time is left,
+  // and how much Bitcoin normally moves in one window. Indicators only nudge it a little.
+  const el=clamp((Date.now()-cur.t)/(secs*1000));
+  const sigma=Math.sqrt(cs.slice(-60).reduce((s,c)=>s+Math.pow(c.c/c.o-1,2),0)/Math.min(cs.length,60))||.001;
+  const rem=Math.max(1-el,.02),sigRem=sigma*Math.sqrt(rem);
+  const dev=px/cur.o-1,drift=base*.1*sigma*rem;
+  const pUp=phi((dev+drift)/sigRem);
+  const pred=px*(1+drift);
+  return {pUp,pred,lo:px*(1-sigRem),hi:px*(1+sigRem),el,trend,mom,flow,dev:dev*100,price:px,open:cur.o,start:cur.t};
+}
+const word=(v,up,dn)=>v>.15?[up,'g']:v<-.15?[dn,'r']:['Flat',''];
+
+/* scorekeeping, saved on this phone: scores the call made closest to the halfway point of each window */
+function load(){try{return JSON.parse(localStorage.getItem('btcrec2')||'[]')}catch(e){return[]}}
+function save(a){try{localStorage.setItem('btcrec2',JSON.stringify(a.slice(-300)))}catch(e){}}
+function keepScore(all,a){
+  const recs=load();
+  for(const r of recs){
+    if(r.res)continue;
+    const i=all.findIndex(c=>c.t===r.t);
+    if(i>=0&&i<all.length-1)r.res=all[i].c>=all[i].o?'UP':'DOWN';
+  }
+  const dir=a.pUp>=.5?'UP':'DOWN',cur=recs.find(r=>r.h===hz&&r.t===a.start);
+  if(!cur)recs.push({h:hz,t:a.start,dir,el:a.el});
+  else if(!cur.res&&Math.abs(a.el-.5)<Math.abs(cur.el-.5)){cur.dir=dir;cur.el=a.el}
+  save(recs);
+  const done=recs.filter(r=>r.h===hz&&r.res),won=done.filter(r=>r.res===r.dir).length;
+  $('rec').innerHTML=`<h2>Real track record (${hz})</h2>`+(done.length?
+    `<div class="big">${won} of ${done.length} right <span style="font-size:16px;color:var(--mu)">(${Math.round(won/done.length*100)}%)</span></div>
+     <div class="note">Scores the call it made around the halfway point of each window. Around 50% means no better than a coin flip.</div>`:
+    `<div class="note">No finished windows yet. Keep this page open and it scores itself after each window ends.</div>`);
+}
+
+async function run(manual){
+  if(busy)return;busy=true;
+  if(manual){$('go').disabled=true;$('go').textContent='Checking live prices…'}
+  try{
+    const secs=H[hz][1],all=await candles(hz),a=analyze(all,secs);
+    const up=a.pUp>=.5,p=up?a.pUp:1-a.pUp,pct=Math.round(a.pUp*100);
+    const lean=a.el<.25?'Too early to tell. It’s close to a coin flip until the window is further along.':
+      p>=.75?'Stronger lean':p>=.6?'Mild lean':'Toss-up, no real edge right now';
+    data={end:a.start+secs*1000};lastOk=Date.now();
+    const t=word(a.trend,'Going up','Going down'),m=word(a.mom,'Pushing up','Pushing down'),
+      f=a.flow===null?['Not available','']:word(a.flow,'Buyers ahead','Sellers ahead'),
+      d=[`${a.dev>=0?'+':''}${a.dev.toFixed(3)}%`,a.dev>=0?'g':'r'];
+    $('hero').innerHTML=`<div class="price">Bitcoin ${money(a.price)}</div>
+      <div class="call ${up?'up':'dn'}">${up?'▲ UP':'▼ DOWN'}</div>
+      <div class="chance">${up?pct:100-pct}% chance</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="barl"><span>Up ${pct}%</span><span>Down ${100-pct}%</span></div>
+      <div class="lean">${lean}</div>
+      <div class="pred">Predicted close<br><b>${money(a.pred)}</b><br><span style="color:var(--mu);font-size:13px">Likely between ${money(a.lo)} and ${money(a.hi)}</span></div>
+      <div class="timer" id="tm"></div>`;
+    $('why').innerHTML=`<h2>What it’s looking at</h2>
+      <div class="row"><span>Window opened at</span><span>${money(a.open)}</span></div>
+      <div class="row"><span>This window so far</span><span class="${d[1]}">${d[0]}</span></div>
+      <div class="row"><span>Overall direction</span><span class="${t[1]}">${t[0]}</span></div>
+      <div class="row"><span>Recent push</span><span class="${m[1]}">${m[0]}</span></div>
+      <div class="row"><span>Buyers vs sellers</span><span class="${f[1]}">${f[0]}</span></div>`;
+    keepScore(all,a);tick();
+  }catch(e){$('hero').innerHTML='<div class="price">Couldn’t load prices. Check your connection, it will retry.</div>'}
+  busy=false;$('go').disabled=false;$('go').textContent='Get live prediction';
+}
+function tick(){
+  if(data&&$('tm')){
+    const ms=data.end-Date.now();
+    if(ms<=0)$('tm').textContent='Window ended, updating…';
+    else{const s=Math.floor(ms/1000);$('tm').textContent='Window ends in '+(s>=3600?Math.floor(s/3600)+'h ':'')+Math.floor(s%3600/60)+':'+String(s%60).padStart(2,'0')}
+  }
+  if(lastOk){const s=Math.round((Date.now()-lastOk)/1000);$('upd').textContent=`Live data from ${src} · updated ${s<=1?'just now':s+'s ago'}`}
+}
+
+$('go').onclick=()=>run(true);
+$('tabs').onclick=e=>{const h=e.target.dataset.h;if(!h)return;hz=h;lastOk=0;data=null;$('upd').textContent='';
+  [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.h===h));
+  $('hero').innerHTML='<div class="price">Loading…</div>';busy=false;run(false)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)run(false)});
+run(false);setInterval(()=>run(false),5000);setInterval(tick,1000);
+</script>
+</body>
+</html>
