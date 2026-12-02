@@ -11,34 +11,36 @@
 html,body{margin:0;min-height:100%}
 body{background:radial-gradient(1200px 600px at 50% -10%,#1c2750 0%,#0a0e1f 55%,#05070f 100%) fixed;color:var(--tx);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));max-width:480px;margin:0 auto}
 h1{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu);text-align:center;margin:6px 0 14px;font-weight:600}
-.tabs{display:flex;gap:8px;margin-bottom:14px}
 button{font-family:inherit;color:var(--tx)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
 .tabs button{flex:1;padding:12px;border-radius:14px;border:1px solid var(--bd);background:var(--card);font-size:16px;font-weight:600}
 .tabs button.on{background:linear-gradient(135deg,#5b6cff,#8a5bff);border-color:transparent;box-shadow:0 6px 24px rgba(110,100,255,.45)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:18px;margin-bottom:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.hero{text-align:center;padding:24px 18px}
-.price{color:var(--mu);font-size:15px}
-.call{font-size:68px;font-weight:900;letter-spacing:-.02em;margin:8px 0 0;line-height:1}
+.hero{text-align:center;padding:22px 18px}
+.mu{color:var(--mu)}
+.tag{display:inline-block;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.tag.lock{background:rgba(138,91,255,.25);color:#c9b8ff}
+.tag.live{background:rgba(255,255,255,.1);color:var(--mu)}
+.beat{display:flex;justify-content:space-around;margin:14px 0 2px}
+.beat div{font-size:12px;color:var(--mu)}
+.beat b{display:block;font-size:20px;color:var(--tx)}
+.call{font-size:64px;font-weight:900;letter-spacing:-.02em;margin:10px 0 0;line-height:1}
+.call.sm{font-size:40px;margin-top:6px}
 .call.up{color:var(--up);text-shadow:0 0 40px rgba(34,224,122,.55)}
 .call.dn{color:var(--dn);text-shadow:0 0 40px rgba(255,77,94,.55)}
-.chance{font-size:20px;font-weight:700;margin-top:6px}
-.bar{height:10px;border-radius:99px;background:var(--dn);margin:12px 0 4px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--up);transition:width .4s}
-.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
-.lean{font-size:15px;color:var(--mu);margin-top:10px}
+.chance{font-size:19px;font-weight:700;margin-top:6px}
 .pred{margin-top:14px;padding:12px;border-radius:16px;background:rgba(255,255,255,.07)}
-.pred b{font-size:22px}
+.pred b{font-size:24px}
+.small{font-size:13px;color:var(--mu);margin-top:6px}
 .timer{margin-top:12px;display:inline-block;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--mu);font-size:14px}
 .go{width:100%;margin-top:14px;padding:14px;border-radius:16px;border:0;background:linear-gradient(135deg,#5b6cff,#8a5bff);font-size:17px;font-weight:700;box-shadow:0 6px 24px rgba(110,100,255,.45)}
 .go:disabled{opacity:.6}
-.upd{color:var(--mu);font-size:13px;margin-top:8px}
-.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--bd)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd);font-size:14px}
 .row:last-child{border:0}
 .row span:first-child{color:var(--mu)}
 .g{color:var(--up)}.r{color:var(--dn)}
 h2{margin:0 0 6px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-weight:600}
-.big{font-size:28px;font-weight:800}
-.note{color:var(--mu);font-size:13px;margin-top:6px}
+.big{font-size:22px;font-weight:800}
 </style>
 </head>
 <body>
@@ -48,14 +50,16 @@ h2{margin:0 0 6px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;co
 </div>
 
 <div class="card hero">
-  <div id="hero"><div class="price">Loading…</div></div>
-  <button class="go" id="go">Get live prediction</button>
-  <div class="upd" id="upd"></div>
+  <div id="hero"><div class="mu">Loading…</div></div>
+  <button class="go" id="go">Refresh now</button>
+  <div class="small" id="upd"></div>
 </div>
+<div class="card" id="nxt"></div>
 <div class="card" id="why"></div>
 <div class="card" id="rec"></div>
+<div class="card" id="hist"></div>
 
-<p class="note" style="text-align:center">Not financial advice. Prices come from Binance, but Polymarket settles on its own price feed, so a small gap is possible. Refreshes itself every 5 seconds.</p>
+<p class="small" style="text-align:center">Not financial advice. Prices come from Binance, but Polymarket settles on its own feed, so a small gap is possible. Leave this page open so it can lock and score each round.</p>
 
 <script>
 const H={'5m':['5m',300],'15m':['15m',900],'1h':['1h',3600]};
@@ -63,6 +67,8 @@ let hz='5m',busy=false,lastOk=0,src='',data=null;
 const $=id=>document.getElementById(id);
 const clamp=x=>Math.max(-1,Math.min(1,x));
 const money=x=>'$'+Math.round(x).toLocaleString();
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const mmss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return (s>=3600?Math.floor(s/3600)+'h ':'')+Math.floor(s%3600/60)+':'+String(s%60).padStart(2,'0')};
 
 async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
 async function candles(h){
@@ -84,94 +90,117 @@ function rsi(c,n=14){let g=0,l=0;for(let i=c.length-n;i<c.length;i++){const d=c[
 function phi(z){const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2);
   const p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p}
 
-function analyze(all,secs){
-  const cur=all[all.length-1],closed=all.slice(0,-1),cs=closed.slice(-60),cl=cs.map(c=>c.c),px=cur.c;
+/* reads recent rounds and returns real numbers plus one overall lean (base, -1 to 1) */
+function indic(cs){
+  const cl=cs.map(c=>c.c),last=cl[cl.length-1];
   let pv=0,vol=0;for(const c of cs){pv+=(c.h+c.l+c.c)/3*c.v;vol+=c.v}
-  const last=cl[cl.length-1],vw=vol?pv/vol:last;
-  const trend=clamp((ema(cl,9)-ema(cl,21))/last*100*15);
-  const mom=clamp((last/cl[cl.length-6]-1)*100*10);
-  const vwap=clamp((last/vw-1)*100*10);
+  const vw=vol?pv/vol:last,gap=ema(cl,9)-ema(cl,21),push=(last/cl[cl.length-6]-1)*100;
   const r=rsi(cl),rs=r>75?-.6:r<25?.6:(r-50)/50*.5;
-  const l5=cs.slice(-5);let flow=null;
-  if(l5[0].tbv!==null){const bv=l5.reduce((s,c)=>s+c.tbv,0),v=l5.reduce((s,c)=>s+c.v,0);flow=clamp((bv/Math.max(v,1e-9)-.5)*8)}
-  const base=trend*.25+rs*.15+mom*.25+vwap*.15+(flow||0)*.2;
-
-  // The real math: where price is vs the window's open, how much time is left,
-  // and how much Bitcoin normally moves in one window. Indicators only nudge it a little.
-  const el=clamp((Date.now()-cur.t)/(secs*1000));
-  const sigma=Math.sqrt(cs.slice(-60).reduce((s,c)=>s+Math.pow(c.c/c.o-1,2),0)/Math.min(cs.length,60))||.001;
-  const rem=Math.max(1-el,.02),sigRem=sigma*Math.sqrt(rem);
-  const dev=px/cur.o-1,drift=base*.1*sigma*rem;
-  const pUp=phi((dev+drift)/sigRem);
-  const pred=px*(1+drift);
-  return {pUp,pred,lo:px*(1-sigRem),hi:px*(1+sigRem),el,trend,mom,flow,dev:dev*100,price:px,open:cur.o,start:cur.t};
+  const l5=cs.slice(-5);let buy=null,flow=0;
+  if(l5[0].tbv!==null){const bv=l5.reduce((s,c)=>s+c.tbv,0),v=l5.reduce((s,c)=>s+c.v,0);buy=bv/Math.max(v,1e-9);flow=clamp((buy-.5)*8)}
+  const base=clamp(gap/last*100*15)*.25+rs*.15+clamp(push*10)*.25+clamp((last/vw-1)*100*10)*.15+flow*.2;
+  const sigma=Math.sqrt(cs.reduce((s,c)=>s+Math.pow(c.c/c.o-1,2),0)/cs.length)||.001;
+  return {base,gap,push,buy,sigma};
 }
-const word=(v,up,dn)=>v>.15?[up,'g']:v<-.15?[dn,'r']:['Flat',''];
 
-/* scorekeeping, saved on this phone: scores the call made closest to the halfway point of each window */
-function load(){try{return JSON.parse(localStorage.getItem('btcrec2')||'[]')}catch(e){return[]}}
-function save(a){try{localStorage.setItem('btcrec2',JSON.stringify(a.slice(-300)))}catch(e){}}
-function keepScore(all,a){
-  const recs=load();
+function analyze(all,secs){
+  const cur=all[all.length-1],px=cur.c;
+  const m=indic(all.slice(0,-1).slice(-60));
+  const el=clamp((Date.now()-cur.t)/(secs*1000));
+  // This round: price vs the open, time left, and normal BTC movement drive it. Indicators only nudge it.
+  const rem=Math.max(1-el,.02),dev=px/cur.o-1,drift=m.base*.1*m.sigma*rem;
+  const pUp=phi((dev+drift)/(m.sigma*Math.sqrt(rem)));
+  // Next round: uses everything including the round that is about to finish.
+  const n=indic(all.slice(-60));
+  return {pUp,pred:px*(1+drift),el,price:px,open:cur.o,start:cur.t,m,
+          next:{pUp:phi(n.base*.1),pred:px*(1+n.base*.1*n.sigma)}};
+}
+
+/* saved on this phone */
+function load(){try{return JSON.parse(localStorage.getItem('btcrec4')||'[]')}catch(e){return[]}}
+function save(a){try{localStorage.setItem('btcrec4',JSON.stringify(a.slice(-400)))}catch(e){}}
+const mk=(kind,t,pUp,pred,el,late)=>({kind,h:hz,t,dir:pUp>=.5?'UP':'DOWN',p:Math.max(pUp,1-pUp),pred,el,late});
+
+function lockAndScore(all,a,secs){
+  const recs=load(),endT=a.start+secs*1000;
   for(const r of recs){
     if(r.res)continue;
     const i=all.findIndex(c=>c.t===r.t);
-    if(i>=0&&i<all.length-1)r.res=all[i].c>=all[i].o?'UP':'DOWN';
+    if(i>=0&&i<all.length-1){r.close=all[i].c;r.res=r.close>=all[i].o?'UP':'DOWN'}
   }
-  const dir=a.pUp>=.5?'UP':'DOWN',cur=recs.find(r=>r.h===hz&&r.t===a.start);
-  if(!cur)recs.push({h:hz,t:a.start,dir,el:a.el});
-  else if(!cur.res&&Math.abs(a.el-.5)<Math.abs(cur.el-.5)){cur.dir=dir;cur.el=a.el}
+  const find=(kind,t)=>recs.find(r=>r.kind===kind&&r.h===hz&&r.t===t);
+  let mid=find('mid',a.start);
+  if(!mid&&a.el>=.5){mid=mk('mid',a.start,a.pUp,a.pred,a.el,a.el>.6);recs.push(mid)}
+  if(endT-Date.now()<=30000&&endT>Date.now()&&!find('next',endT))recs.push(mk('next',endT,a.next.pUp,a.next.pred,0,false));
   save(recs);
-  const done=recs.filter(r=>r.h===hz&&r.res),won=done.filter(r=>r.res===r.dir).length;
-  $('rec').innerHTML=`<h2>Real track record (${hz})</h2>`+(done.length?
-    `<div class="big">${won} of ${done.length} right <span style="font-size:16px;color:var(--mu)">(${Math.round(won/done.length*100)}%)</span></div>
-     <div class="note">Scores the call it made around the halfway point of each window. Around 50% means no better than a coin flip.</div>`:
-    `<div class="note">No finished windows yet. Keep this page open and it scores itself after each window ends.</div>`);
+  return {recs,mid,upc:find('next',endT),thr:find('next',a.start)};
+}
+
+function statLine(recs,kind,label){
+  const d=recs.filter(r=>r.kind===kind&&r.h===hz&&r.res&&!r.late),w=d.filter(r=>r.res===r.dir).length;
+  let v='needs 50+ rounds to mean anything';
+  if(d.length>=15){const p=w/d.length;v=p<.47?'below a coin flip, don’t bet on it':p<.55?'about a coin flip, no proven edge':'above a coin flip, but could still be luck'}
+  return `<div class="row"><span>${label}</span><span>${d.length?`${w} of ${d.length} right (${Math.round(w/d.length*100)}%)`:'none finished yet'}</span></div><div class="small" style="margin:0 0 6px">${v}</div>`;
+}
+function drawStats(recs){
+  $('rec').innerHTML=`<h2>Track record (${hz})</h2>`+statLine(recs,'mid','Halfway calls')+statLine(recs,'next','Next-round calls');
+  const last=recs.filter(r=>r.h===hz&&r.res).sort((x,y)=>y.t-x.t).slice(0,8);
+  $('hist').innerHTML=`<h2>Past rounds: called vs closed</h2>`+(last.length?last.map(r=>{
+    const ok=r.res===r.dir;
+    return `<div class="row"><span>${clock(r.t)} · ${r.dir==='UP'?'▲':'▼'} ${money(r.pred)}<br><span style="font-size:12px">${r.kind==='mid'?'halfway call':'next-round call'}${r.late?' (late)':''}</span></span><span class="${ok?'g':'r'}">closed ${money(r.close)} ${ok?'✓':'✗'}</span></div>`}).join(''):
+    `<div class="mu" style="font-size:14px">Nothing yet. Results show up here after each round ends.</div>`);
+}
+
+function nextCard(a,upc,thr,secs){
+  const show=(r,title,note)=>`<h2>${title}</h2><div style="text-align:center"><div class="call sm ${r.dir==='UP'?'up':'dn'}">${r.dir==='UP'?'▲ UP':'▼ DOWN'}</div>
+    <div class="chance">${Math.round(r.p*100)}% chance</div><div class="small">Predicted close ${money(r.pred)}</div><div class="small">${note}</div></div>`;
+  const honest=r=>r.p<.6?'Honest read: next rounds are close to a coin flip.':'';
+  if(upc)return show(upc,'Next round · locked',`For the round starting ${clock(upc.t)}. Price to beat gets set when it starts (about ${money(a.price)} now). ${honest(upc)}`);
+  if(thr){const ok=(a.price>=a.open)===(thr.dir==='UP');
+    return show(thr,'Call made before this round',`Made at the end of the last round. Right now: <span class="${ok?'g':'r'}">${ok?'✓ on track':'✗ off track'}</span>. ${honest(thr)}`)}
+  return `<h2>Next round</h2><div class="small" style="margin-top:0">In the last 30 seconds of each round it locks a prediction for the next round, using how this round went. Locks in <span id="nl"></span>.</div>`;
 }
 
 async function run(manual){
   if(busy)return;busy=true;
   if(manual){$('go').disabled=true;$('go').textContent='Checking live prices…'}
   try{
-    const secs=H[hz][1],all=await candles(hz),a=analyze(all,secs);
-    const up=a.pUp>=.5,p=up?a.pUp:1-a.pUp,pct=Math.round(a.pUp*100);
-    const lean=a.el<.25?'Too early to tell. It’s close to a coin flip until the window is further along.':
-      p>=.75?'Stronger lean':p>=.6?'Mild lean':'Toss-up, no real edge right now';
-    data={end:a.start+secs*1000};lastOk=Date.now();
-    const t=word(a.trend,'Going up','Going down'),m=word(a.mom,'Pushing up','Pushing down'),
-      f=a.flow===null?['Not available','']:word(a.flow,'Buyers ahead','Sellers ahead'),
-      d=[`${a.dev>=0?'+':''}${a.dev.toFixed(3)}%`,a.dev>=0?'g':'r'];
-    $('hero').innerHTML=`<div class="price">Bitcoin ${money(a.price)}</div>
-      <div class="call ${up?'up':'dn'}">${up?'▲ UP':'▼ DOWN'}</div>
-      <div class="chance">${up?pct:100-pct}% chance</div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="barl"><span>Up ${pct}%</span><span>Down ${100-pct}%</span></div>
-      <div class="lean">${lean}</div>
-      <div class="pred">Predicted close<br><b>${money(a.pred)}</b><br><span style="color:var(--mu);font-size:13px">Likely between ${money(a.lo)} and ${money(a.hi)}</span></div>
+    const secs=H[hz][1],all=await candles(hz),a=analyze(all,secs),{recs,mid,upc,thr}=lockAndScore(all,a,secs);
+    const livUp=a.pUp>=.5,livP=Math.round(Math.max(a.pUp,1-a.pUp)*100);
+    const v=mid?{up:mid.dir==='UP',p:Math.round(mid.p*100),pred:mid.pred}:{up:livUp,p:livP,pred:a.pred};
+    const gap=a.price-a.open,pg=v.pred-a.open;
+    data={end:a.start+secs*1000,lockAt:a.start+secs*500,locked:!!mid};lastOk=Date.now();
+    $('hero').innerHTML=`<span class="tag ${mid?'lock':'live'}">${mid?'🔒 Locked prediction':'Live read · still changing'}</span>
+      <div class="beat"><div>Price to beat<b>${money(a.open)}</b></div><div>Price now<b>${money(a.price)}</b></div></div>
+      <div class="small" style="margin-top:0">${gap>=0?'Above':'Below'} by ${money(Math.abs(gap))}</div>
+      <div class="call ${v.up?'up':'dn'}">${v.up?'▲ UP':'▼ DOWN'}</div>
+      <div class="chance">${v.p}% chance</div>
+      <div class="pred">Predicted close<br><b>${money(v.pred)}</b><div class="small" style="margin-top:2px">${pg>=0?'Above':'Below'} the price to beat by ${money(Math.abs(pg))}</div></div>
+      ${mid?`<div class="small">Locked ${mmss(mid.el*secs*1000)} into the round${mid.late?' (late, so not counted in the record)':''}. It won’t change.<br>Live now: ${livUp?'UP':'DOWN'} ${livP}%, closing near ${money(a.pred)}</div>`:
+            `<div class="small">Locks in at the halfway point and then won’t change. The number above can still move.</div>`}
       <div class="timer" id="tm"></div>`;
+    $('nxt').innerHTML=nextCard(a,upc,thr,secs);
+    const m=a.m,up=m.gap>=0;
     $('why').innerHTML=`<h2>What it’s looking at</h2>
-      <div class="row"><span>Window opened at</span><span>${money(a.open)}</span></div>
-      <div class="row"><span>This window so far</span><span class="${d[1]}">${d[0]}</span></div>
-      <div class="row"><span>Overall direction</span><span class="${t[1]}">${t[0]}</span></div>
-      <div class="row"><span>Recent push</span><span class="${m[1]}">${m[0]}</span></div>
-      <div class="row"><span>Buyers vs sellers</span><span class="${f[1]}">${f[0]}</span></div>`;
-    keepScore(all,a);tick();
-  }catch(e){$('hero').innerHTML='<div class="price">Couldn’t load prices. Check your connection, it will retry.</div>'}
-  busy=false;$('go').disabled=false;$('go').textContent='Get live prediction';
+      <div class="row"><span>Trend (fast vs slow average)</span><span class="${up?'g':'r'}">${up?'Up':'Down'} ${money(Math.abs(m.gap))}</span></div>
+      <div class="row"><span>Last 5 rounds</span><span class="${m.push>=0?'g':'r'}">${m.push>=0?'+':''}${m.push.toFixed(2)}%</span></div>
+      <div class="row"><span>Buyers vs sellers</span>${m.buy===null?'<span>Not on this data source</span>':`<span class="${m.buy>=.5?'g':'r'}">Buyers ${Math.round(m.buy*100)}% · Sellers ${Math.round((1-m.buy)*100)}%</span>`}</div>
+      <div class="small">Buyers vs sellers is the share of recent trades where someone bought vs sold, over the last 5 rounds.</div>`;
+    drawStats(recs);tick();
+  }catch(e){$('hero').innerHTML='<div class="mu">Couldn’t load prices. Check your connection, it will retry.</div>'}
+  busy=false;$('go').disabled=false;$('go').textContent='Refresh now';
 }
 function tick(){
-  if(data&&$('tm')){
-    const ms=data.end-Date.now();
-    if(ms<=0)$('tm').textContent='Window ended, updating…';
-    else{const s=Math.floor(ms/1000);$('tm').textContent='Window ends in '+(s>=3600?Math.floor(s/3600)+'h ':'')+Math.floor(s%3600/60)+':'+String(s%60).padStart(2,'0')}
-  }
-  if(lastOk){const s=Math.round((Date.now()-lastOk)/1000);$('upd').textContent=`Live data from ${src} · updated ${s<=1?'just now':s+'s ago'}`}
+  const now=Date.now();
+  if(data&&$('tm'))$('tm').textContent=now>=data.end?'Round ended, updating…':(data.locked?'':`Locks in ${mmss(data.lockAt-now)} · `)+`Round ends in ${mmss(data.end-now)}`;
+  if(data&&$('nl'))$('nl').textContent=mmss(data.end-30000-now);
+  if(lastOk){const s=Math.round((now-lastOk)/1000);$('upd').textContent=`Live data from ${src} · updated ${s<=1?'just now':s+'s ago'}`}
 }
 
 $('go').onclick=()=>run(true);
 $('tabs').onclick=e=>{const h=e.target.dataset.h;if(!h)return;hz=h;lastOk=0;data=null;$('upd').textContent='';
   [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.h===h));
-  $('hero').innerHTML='<div class="price">Loading…</div>';busy=false;run(false)};
+  $('hero').innerHTML='<div class="mu">Loading…</div>';busy=false;run(false)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)run(false)});
 run(false);setInterval(()=>run(false),5000);setInterval(tick,1000);
 </script>
